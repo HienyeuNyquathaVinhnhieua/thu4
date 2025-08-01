@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js - Hoạt ảnh vẽ khối hộp xiên (Dễ hiểu)</title>
+    <style>
+        /* CSS cho trang web */
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+            background-color: #ffffff;
+        }
+        canvas {
+            display: block;
+        }
+        #info-panel {
+            position: absolute;
+            top: 10px;
+            width: 100%;
+            text-align: center;
+            z-index: 100;
+            pointer-events: none;
+        }
+        #info-panel #status {
+            color: #333;
+            font-family: monospace;
+            font-size: 16px;
+            background-color: rgba(255,255,255,0.8);
+            padding: 8px 15px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            width: 100%;
+            text-align: center;
+            z-index: 100;
+        }
+        button {
+            font-size: 16px;
+            padding: 12px 24px;
+            margin: 0 10px;
+            border-radius: 8px;
+            border: none;
+            background-color: #007bff;
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s, box-shadow 0.3s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        button:hover {
+            background-color: #0056b3;
+            box-shadow: 0 6px 8px rgba(0,0,0,0.15);
+        }
+        button:active {
+            transform: scale(0.98);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+            opacity: 0.7;
+            box-shadow: none;
+        }
+        
+        .control-panel {
+            position: absolute;
+            top: 10px;
+            background-color: rgba(255, 255, 255, 0.85);
+            padding: 12px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            z-index: 101;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 14px;
+            width: 230px;
+        }
+        #left-panel {
+            left: 10px;
+        }
+        #right-panel {
+            right: 10px;
+        }
+
+        .control-panel .control-row {
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .control-panel label {
+            color: #333;
+            margin-right: 10px;
+        }
+        .control-panel input[type="range"] {
+            vertical-align: middle;
+            width: 100px;
+        }
+        .control-panel input[type="color"] {
+            width: 30px;
+            height: 30px;
+            border: 1px solid #ccc;
+            padding: 2px;
+            cursor: pointer;
+        }
+        .control-panel span {
+            color: #0056b3;
+            font-weight: bold;
+            min-width: 40px;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+    <!-- Lấy các thư viện cần thiết từ trên mạng -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <!-- Các nút bấm và thanh trượt để điều khiển -->
+    <div id="info-panel">
+        <span id="status">Nhấn "Bắt Đầu Vẽ" để dựng hình.</span>
+    </div>
+    
+    <div id="left-panel" class="control-panel">
+        <div class="control-row">
+            <label for="speed-slider">Tốc độ vẽ:</label>
+            <input type="range" id="speed-slider" min="0.05" max="1" step="0.05" value="0.2">
+            <span id="speed-value">0.2s</span>
+        </div>
+        <div class="control-row">
+            <label for="fade-slider">Tốc độ tô:</label>
+            <input type="range" id="fade-slider" min="0.5" max="3" step="0.1" value="1.0">
+            <span id="fade-value">1.0s</span>
+        </div>
+        <div class="control-row">
+            <label for="font-size-slider">Cỡ chữ:</label>
+            <input type="range" id="font-size-slider" min="0.1" max="0.5" step="0.01" value="0.2">
+            <span id="font-size-value">0.20</span>
+        </div>
+        <div class="control-row">
+            <label for="blink-speed-slider">Tốc độ nháy:</label>
+            <input type="range" id="blink-speed-slider" min="25" max="1000" step="25" value="500">
+            <span id="blink-speed-value">500ms</span>
+        </div>
+    </div>
+
+    <div id="right-panel" class="control-panel">
+        <div class="control-row">
+            <label for="top-face-color">Màu đáy trên:</label>
+            <input type="color" id="top-face-color" value="#0077ff">
+        </div>
+        <div class="control-row">
+            <label for="bottom-face-color">Màu đáy dưới:</label>
+            <input type="color" id="bottom-face-color" value="#ff7700">
+        </div>
+        <div class="control-row">
+            <label for="side-faces-color">Màu mặt bên:</label>
+            <input type="color" id="side-faces-color" value="#cccccc">
+        </div>
+        <hr>
+        <!-- THAY ĐỔI: Thêm công cụ chọn màu nền -->
+        <div class="control-row">
+            <label for="background-color">Màu nền:</label>
+            <input type="color" id="background-color" value="#ffffff">
+        </div>
+    </div>
+
+    <div id="controls">
+        <button id="drawButton">Bắt Đầu Vẽ</button>
+        <button id="colorButton" style="display: none;">Tô Màu</button>
+        <button id="labelButton" style="display: none;">Hiện Tên Điểm</button>
+        <button id="blinkButton" style="display: none;">Nhấp Nháy</button>
+    </div>
+
+    <script>
+        // ====================================================================
+        // PHẦN 1: CÁC BIẾN VÀ THIẾT LẬP BAN ĐẦU
+        // ====================================================================
+
+        let thoi_gian_ve_mot_canh = 0.2; 
+        let thoi_gian_to_mau = 1.0;
+        let co_chu = 0.2;
+        let mau_day_tren = '#0077ff';
+        let mau_day_duoi = '#ff7700';
+        let mau_mat_ben = '#cccccc';
+        let toc_do_nhay = 500; // ms
+        let dang_nhap_nhay = false;
+        let vong_lap_nhay = null;
+
+        const statusElement = document.getElementById('status');
+        const drawButton = document.getElementById('drawButton');
+        const colorButton = document.getElementById('colorButton');
+        const labelButton = document.getElementById('labelButton');
+        const speedSlider = document.getElementById('speed-slider');
+        const speedValueSpan = document.getElementById('speed-value');
+        const fadeSlider = document.getElementById('fade-slider');
+        const fadeValueSpan = document.getElementById('fade-value');
+        const fontSizeSlider = document.getElementById('font-size-slider');
+        const fontSizeValueSpan = document.getElementById('font-size-value');
+        const topFaceColorPicker = document.getElementById('top-face-color');
+        const bottomFaceColorPicker = document.getElementById('bottom-face-color');
+        const sideFacesColorPicker = document.getElementById('side-faces-color');
+        const blinkButton = document.getElementById('blinkButton');
+        const blinkSpeedSlider = document.getElementById('blink-speed-slider');
+        const blinkSpeedValueSpan = document.getElementById('blink-speed-value');
+        // THAY ĐỔI: Lấy công cụ chọn màu nền
+        const backgroundColorPicker = document.getElementById('background-color');
+
+
+        // --- Gắn sự kiện cho các thanh trượt và công cụ chọn màu ---
+        speedSlider.addEventListener('input', function(event) {
+            thoi_gian_ve_mot_canh = parseFloat(event.target.value);
+            speedValueSpan.textContent = `${thoi_gian_ve_mot_canh.toFixed(2)}s`;
+        });
+        fadeSlider.addEventListener('input', function(event) {
+            thoi_gian_to_mau = parseFloat(event.target.value);
+            fadeValueSpan.textContent = `${thoi_gian_to_mau.toFixed(1)}s`;
+        });
+        fontSizeSlider.addEventListener('input', function(event) {
+            co_chu = parseFloat(event.target.value);
+            fontSizeValueSpan.textContent = co_chu.toFixed(2);
+            danh_sach_cac_chu.forEach(function(chu) {
+                const aspectRatio = chu.material.map.image.height / chu.material.map.image.width;
+                chu.scale.set(co_chu, aspectRatio * co_chu, 1);
+            });
+        });
+        topFaceColorPicker.addEventListener('input', function(event) {
+            mau_day_tren = event.target.value;
+            cap_nhat_mau_mat_da_ve('day_tren', mau_day_tren);
+        });
+        bottomFaceColorPicker.addEventListener('input', function(event) {
+            mau_day_duoi = event.target.value;
+            cap_nhat_mau_mat_da_ve('day_duoi', mau_day_duoi);
+        });
+        sideFacesColorPicker.addEventListener('input', function(event) {
+            mau_mat_ben = event.target.value;
+            cap_nhat_mau_mat_da_ve('mat_ben', mau_mat_ben);
+        });
+        blinkSpeedSlider.addEventListener('input', function(event) {
+            toc_do_nhay = parseInt(event.target.value);
+            blinkSpeedValueSpan.textContent = `${toc_do_nhay}ms`;
+            if (dang_nhap_nhay) {
+                dung_nhap_nhay();
+                bat_dau_nhap_nhay();
+            }
+        });
+        // THAY ĐỔI: Gắn sự kiện cho công cụ chọn màu nền
+        backgroundColorPicker.addEventListener('input', function(event) {
+            scene.background.set(event.target.value);
+            // Cập nhật màu nền của thẻ body để đồng bộ
+            document.body.style.backgroundColor = event.target.value;
+        });
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xffffff);
+        
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(5, 6, 10);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+        
+        const cameraControls = new THREE.OrbitControls(camera, renderer.domElement);
+        cameraControls.enableDamping = true;
+        cameraControls.zoomSpeed = 0.8;
+        
+        scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5);
+        directionalLight.position.set(5, 10, 7.5);
+        scene.add(directionalLight);
+
+        const cac_dinh_cua_hinh = {
+            'A':  { pos: new THREE.Vector3(-3, 4,  1.5), label: 'A' },
+            'B':  { pos: new THREE.Vector3( 3, 4,  1.5), label: 'B' },
+            'C':  { pos: new THREE.Vector3( 3, 4, -1.5), label: 'C' },
+            'D':  { pos: new THREE.Vector3(-3, 4, -1.5), label: 'D' },
+            'Ap': { pos: new THREE.Vector3(-3, 0,  3),   label: "A'" },
+            'Bp': { pos: new THREE.Vector3( 3, 0,  3),   label: "B'" },
+            'Cp': { pos: new THREE.Vector3( 3, 0,  0),   label: "C'" },
+            'Dp': { pos: new THREE.Vector3(-3, 0,  0),   label: "D'" },
+            'H':  { pos: new THREE.Vector3( 3, 4,  0),   label: 'H' },
+            'K':  { pos: new THREE.Vector3(3, 220/73, -82.5/73), label: 'K' }
+        };
+
+        const dong_ho = new THREE.Clock();
+        let danh_sach_cac_chu = [];
+        let cac_mat_da_ve = {
+            day_tren: null,
+            day_duoi: null,
+            mat_ben: []
+        };
+
+        // ====================================================================
+        // PHẦN 2: CÁC HÀM ĐỂ VẼ VÀ TẠO HOẠT ẢNH
+        // ====================================================================
+
+        function ve_mot_duong_tu_tu(ten_diem_bat_dau, ten_diem_ket_thuc, khi_ve_xong) {
+            const diem_bat_dau = cac_dinh_cua_hinh[ten_diem_bat_dau].pos;
+            const diem_ket_thuc = cac_dinh_cua_hinh[ten_diem_ket_thuc].pos;
+            const duong_dang_ve_geometry = new THREE.BufferGeometry().setFromPoints([diem_bat_dau.clone(), diem_bat_dau.clone()]);
+            const duong_dang_ve_material = new THREE.LineBasicMaterial({ color: 0xffa500, linewidth: 3 });
+            const duong_dang_ve = new THREE.Line(duong_dang_ve_geometry, duong_dang_ve_material);
+            scene.add(duong_dang_ve);
+            const thoi_diem_bat_dau_ve = dong_ho.getElapsedTime();
+            function hoat_anh_ve() {
+                const thoi_gian_da_troi_qua = dong_ho.getElapsedTime() - thoi_diem_bat_dau_ve;
+                const tien_trinh = Math.min(thoi_gian_da_troi_qua / thoi_gian_ve_mot_canh, 1.0);
+                const vi_tri_hien_tai = new THREE.Vector3().lerpVectors(diem_bat_dau, diem_ket_thuc, tien_trinh);
+                duong_dang_ve.geometry.setFromPoints([diem_bat_dau, vi_tri_hien_tai]);
+                duong_dang_ve.geometry.attributes.position.needsUpdate = true;
+                if (tien_trinh < 1) {
+                    requestAnimationFrame(hoat_anh_ve);
+                } else {
+                    scene.remove(duong_dang_ve);
+                    const ten_duong_thang = `${ten_diem_bat_dau}-${ten_diem_ket_thuc}`;
+                    const la_duong_dung_hinh = ten_duong_thang === "Cp-H" || ten_duong_thang === "B-K";
+                    const vat_lieu_cuoi_cung = la_duong_dung_hinh ? new THREE.LineBasicMaterial({ color: 0xff0000, linewidth: 2 }) : new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 2 });
+                    const duong_ve_xong_geometry = new THREE.BufferGeometry().setFromPoints([diem_bat_dau, diem_ket_thuc]);
+                    const duong_ve_xong = new THREE.Line(duong_ve_xong_geometry, vat_lieu_cuoi_cung);
+                    scene.add(duong_ve_xong);
+                    if (khi_ve_xong) khi_ve_xong();
+                }
+            }
+            hoat_anh_ve();
+        }
+
+        function to_mau_cac_mat_tu_tu(cac_vat_lieu_cua_mat, khi_to_xong) {
+            statusElement.innerText = "Đang tô màu các mặt...";
+            const do_mo_mong_muon = 0.6;
+            const thoi_diem_bat_dau_to = dong_ho.getElapsedTime();
+            function hoat_anh_to() {
+                const thoi_gian_da_troi_qua = dong_ho.getElapsedTime() - thoi_diem_bat_dau_to;
+                const tien_trinh = Math.min(thoi_gian_da_troi_qua / thoi_gian_to_mau, 1.0);
+                cac_vat_lieu_cua_mat.forEach(vat_lieu => { vat_lieu.opacity = do_mo_mong_muon * tien_trinh; });
+                if (tien_trinh < 1) {
+                    requestAnimationFrame(hoat_anh_to);
+                } else {
+                    if (khi_to_xong) khi_to_xong();
+                }
+            }
+            hoat_anh_to();
+        }
+        
+        function tao_cai_chu(text, position) {
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            const fontSize = 64;
+            context.font = `Bold ${fontSize}px Arial`;
+            const textMetrics = context.measureText(text);
+            canvas.width = textMetrics.width;
+            canvas.height = fontSize * 1.2;
+            context.font = `Bold ${fontSize}px Arial`;
+            context.fillStyle = "#000000";
+            context.textAlign = 'center';
+            context.textBaseline = 'middle';
+            context.fillText(text, canvas.width / 2, canvas.height / 2);
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMaterial = new THREE.SpriteMaterial({ map: texture, transparent: true });
+            const sprite = new THREE.Sprite(spriteMaterial);
+            const aspectRatio = canvas.height / canvas.width;
+            sprite.scale.set(co_chu, aspectRatio * co_chu, 1);
+            sprite.position.copy(position).add(new THREE.Vector3(0.2, 0.3, 0.2)); 
+            return sprite;
+        }
+
+        function hien_thi_chu_tu_tu() {
+            danh_sach_cac_chu.forEach(chu => scene.remove(chu));
+            danh_sach_cac_chu = [];
+            Object.values(cac_dinh_cua_hinh).forEach(dinh => {
+                const chu = tao_cai_chu(dinh.label, dinh.pos);
+                chu.material.opacity = 0;
+                scene.add(chu);
+                danh_sach_cac_chu.push(chu);
+            });
+            const thoi_gian_hien_chu = 0.5;
+            const thoi_diem_bat_dau_hien = dong_ho.getElapsedTime();
+            function hoat_anh_hien_chu() {
+                const thoi_gian_da_troi_qua = dong_ho.getElapsedTime() - thoi_diem_bat_dau_hien;
+                const tien_trinh = Math.min(thoi_gian_da_troi_qua / thoi_gian_hien_chu, 1.0);
+                danh_sach_cac_chu.forEach(chu => { chu.material.opacity = tien_trinh; });
+                if (tien_trinh < 1) {
+                    requestAnimationFrame(hoat_anh_hien_chu);
+                } else {
+                    statusElement.innerText = "Đã hiện xong tên điểm.";
+                }
+            }
+            hoat_anh_hien_chu();
+        }
+
+        function cap_nhat_mau_mat_da_ve(loai_mat, mau_moi) {
+            if (loai_mat === 'day_tren' && cac_mat_da_ve.day_tren) {
+                cac_mat_da_ve.day_tren.material.color.set(mau_moi);
+            }
+            if (loai_mat === 'day_duoi' && cac_mat_da_ve.day_duoi) {
+                cac_mat_da_ve.day_duoi.material.color.set(mau_moi);
+            }
+            if (loai_mat === 'mat_ben' && cac_mat_da_ve.mat_ben.length > 0) {
+                cac_mat_da_ve.mat_ben.forEach(mat => mat.material.color.set(mau_moi));
+            }
+        }
+
+        function bat_dau_nhap_nhay() {
+            if (vong_lap_nhay) clearInterval(vong_lap_nhay);
+            const tat_ca_cac_mat = [cac_mat_da_ve.day_tren, cac_mat_da_ve.day_duoi, ...cac_mat_da_ve.mat_ben].filter(f => f);
+            if (tat_ca_cac_mat.length === 0) return;
+            dang_nhap_nhay = true;
+            blinkButton.textContent = "Dừng Nháy";
+            vong_lap_nhay = setInterval(() => {
+                tat_ca_cac_mat.forEach(mat => {
+                    mat.visible = !mat.visible;
+                });
+            }, toc_do_nhay);
+        }
+
+        function dung_nhap_nhay() {
+            clearInterval(vong_lap_nhay);
+            vong_lap_nhay = null;
+            dang_nhap_nhay = false;
+            blinkButton.textContent = "Nhấp Nháy";
+            const tat_ca_cac_mat = [cac_mat_da_ve.day_tren, cac_mat_da_ve.day_duoi, ...cac_mat_da_ve.mat_ben].filter(f => f);
+            tat_ca_cac_mat.forEach(mat => {
+                mat.visible = true;
+            });
+        }
+
+        // ====================================================================
+        // PHẦN 3: LOGIC CHÍNH VÀ CÁC SỰ KIỆN
+        // ====================================================================
+
+        const cac_duong_thang_can_ve = [
+            ['A', 'B'], ['B', 'C'], ['C', 'D'], ['D', 'A'],
+            ['Ap', 'Bp'], ['Bp', 'Cp'], ['Cp', 'Dp'], ['Dp', 'Ap'],
+            ['A', 'Ap'], ['B', 'Bp'], ['C', 'Cp'], ['D', 'Dp'],
+            ['Cp', 'H'], ['B', 'K']
+        ];
+        let chi_so_duong_dang_ve = 0;
+
+        function ve_duong_tiep_theo() {
+            if (chi_so_duong_dang_ve < cac_duong_thang_can_ve.length) {
+                const [diem_dau, diem_cuoi] = cac_duong_thang_can_ve[chi_so_duong_dang_ve];
+                statusElement.innerText = `Đang vẽ cạnh: ${cac_dinh_cua_hinh[diem_dau].label} -> ${cac_dinh_cua_hinh[diem_cuoi].label}`;
+                ve_mot_duong_tu_tu(diem_dau, diem_cuoi, function() {
+                    chi_so_duong_dang_ve++;
+                    ve_duong_tiep_theo();
+                });
+            } else {
+                statusElement.innerText = "Đã vẽ xong các cạnh. Nhấn 'Tô Màu' để tiếp tục.";
+                drawButton.style.display = 'none';
+                colorButton.style.display = 'inline-block';
+            }
+        }
+
+        drawButton.addEventListener('click', function() {
+            drawButton.disabled = true;
+            speedSlider.disabled = true;
+            ve_duong_tiep_theo();
+        });
+
+        colorButton.addEventListener('click', function() {
+            colorButton.disabled = true;
+            fadeSlider.disabled = true;
+            topFaceColorPicker.disabled = true;
+            bottomFaceColorPicker.disabled = true;
+            sideFacesColorPicker.disabled = true;
+
+            const cac_vat_lieu_cua_mat = [];
+            const cac_mat_can_to = [
+                { v: ['A', 'D', 'C', 'B'], type: 'day_tren' },
+                { v: ['Ap', 'Bp', 'Cp', 'Dp'], type: 'day_duoi' },
+                { v: ['A', 'B', 'Bp', 'Ap'], type: 'mat_ben' },
+                { v: ['D', 'C', 'Cp', 'Dp'], type: 'mat_ben' },
+                { v: ['A', 'Ap', 'Dp', 'D'], type: 'mat_ben' },
+                { v: ['B', 'C', 'Cp', 'Bp'], type: 'mat_ben' }
+            ];
+
+            cac_mat_can_to.forEach(function(du_lieu_mat) {
+                let color;
+                if (du_lieu_mat.type === 'day_tren') color = mau_day_tren;
+                else if (du_lieu_mat.type === 'day_duoi') color = mau_day_duoi;
+                else color = mau_mat_ben;
+                const [v1, v2, v3, v4] = du_lieu_mat.v;
+                const positions = [...cac_dinh_cua_hinh[v1].pos.toArray(), ...cac_dinh_cua_hinh[v2].pos.toArray(), ...cac_dinh_cua_hinh[v3].pos.toArray(), ...cac_dinh_cua_hinh[v1].pos.toArray(), ...cac_dinh_cua_hinh[v3].pos.toArray(), ...cac_dinh_cua_hinh[v4].pos.toArray()];
+                const geometry = new THREE.BufferGeometry();
+                geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+                geometry.computeVertexNormals();
+                const material = new THREE.MeshStandardMaterial({ color: color, side: THREE.DoubleSide, transparent: true, opacity: 0 });
+                cac_vat_lieu_cua_mat.push(material);
+                const mesh = new THREE.Mesh(geometry, material);
+                scene.add(mesh);
+                if (du_lieu_mat.type === 'day_tren') cac_mat_da_ve.day_tren = mesh;
+                else if (du_lieu_mat.type === 'day_duoi') cac_mat_da_ve.day_duoi = mesh;
+                else cac_mat_da_ve.mat_ben.push(mesh);
+            });
+            
+            to_mau_cac_mat_tu_tu(cac_vat_lieu_cua_mat, function() {
+                statusElement.innerText = "Đã tô màu xong! Dùng chuột hoặc hiện tên điểm.";
+                colorButton.style.display = 'none';
+                labelButton.style.display = 'inline-block';
+                blinkButton.style.display = 'inline-block';
+                topFaceColorPicker.disabled = false;
+                bottomFaceColorPicker.disabled = false;
+                sideFacesColorPicker.disabled = false;
+            });
+        });
+
+        labelButton.addEventListener('click', function() {
+            labelButton.disabled = true;
+            fontSizeSlider.disabled = false;
+            statusElement.innerText = "Đang hiển thị tên các điểm...";
+            hien_thi_chu_tu_tu();
+        });
+
+        blinkButton.addEventListener('click', function() {
+            if (dang_nhap_nhay) {
+                dung_nhap_nhay();
+            } else {
+                bat_dau_nhap_nhay();
+            }
+        });
+
+        function vong_lap_chinh() {
+            requestAnimationFrame(vong_lap_chinh);
+            cameraControls.update();
+            renderer.render(scene, camera);
+        }
+        
+        vong_lap_chinh();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }, false);
+    </script>
+</body>
+</html>
